@@ -97,3 +97,22 @@ docker run --rm -p 8080:8080 -v dengta-data:/app/data dengta-field
 ```
 
 镜像不包含架构相关二进制，Docker 会针对构建平台生成对应 Go 可执行文件。
+
+### 国内镜像与 linux/arm64 验证
+
+CI 会通过 DaoCloud 容器镜像代理和 `goproxy.cn` 构建 `linux/arm64` 镜像，并检查最终镜像的平台元数据。该验证只构建镜像，不会推送到任何镜像仓库。
+
+在已启用 Buildx 的 Docker 环境中可本地复现：
+
+```bash
+docker buildx build \
+  --platform linux/arm64 \
+  --build-arg GO_IMAGE=docker.m.daocloud.io/library/golang:1.27-alpine \
+  --build-arg RUNTIME_IMAGE=docker.m.daocloud.io/library/alpine:3.22 \
+  --build-arg GOPROXY=https://goproxy.cn,direct \
+  --tag dengta-field:arm64 \
+  --load \
+  .
+```
+
+默认 `docker build` 仍使用 Docker Hub 与 `proxy.golang.org`，可以通过相同构建参数切换镜像源。
