@@ -97,20 +97,100 @@ func (s *State) Empty() bool {
 func (s *State) CloneCollections() *State {
 	target := *s
 	target.Farms = maps.Clone(s.Farms)
-	target.Fields = maps.Clone(s.Fields)
-	target.Devices = maps.Clone(s.Devices)
-	target.Templates = maps.Clone(s.Templates)
-	target.Rollouts = maps.Clone(s.Rollouts)
+	target.Fields = cloneFields(s.Fields)
+	target.Devices = cloneDevices(s.Devices)
+	target.Templates = cloneTemplates(s.Templates)
+	target.Rollouts = cloneRollouts(s.Rollouts)
 	target.Commands = maps.Clone(s.Commands)
 	target.Reports = maps.Clone(s.Reports)
-	target.WeatherEvents = maps.Clone(s.WeatherEvents)
+	target.WeatherEvents = cloneWeatherEvents(s.WeatherEvents)
 	target.Drifts = maps.Clone(s.Drifts)
-	target.Schedules = maps.Clone(s.Schedules)
+	target.Schedules = cloneSchedules(s.Schedules)
 	target.ScheduleRuns = maps.Clone(s.ScheduleRuns)
-	target.Idempotency = maps.Clone(s.Idempotency)
-	target.Observations = maps.Clone(s.Observations)
+	target.Idempotency = cloneIdempotency(s.Idempotency)
+	target.Observations = cloneObservations(s.Observations)
 	target.WaterUsage = maps.Clone(s.WaterUsage)
 	target.Alerts = maps.Clone(s.Alerts)
 	target.Audits = slices.Clone(s.Audits)
 	return &target
+}
+
+// 事务在克隆副本上执行时，可能通过元素指针（如 &template.Versions[i]、&rollout.Waves[i]）
+// 原地改写嵌套集合的底层数组。以下 clone* 函数在复制顶层 map 之外，还复制聚合内部的
+// slice 字段，避免共享底层数组导致失败事务泄漏到提交前的内存状态。
+
+func cloneFields(source map[domain.ID]domain.Field) map[domain.ID]domain.Field {
+	target := maps.Clone(source)
+	for id, field := range target {
+		field.Windows = slices.Clone(field.Windows)
+		target[id] = field
+	}
+	return target
+}
+
+func cloneDevices(source map[domain.ID]domain.Device) map[domain.ID]domain.Device {
+	target := maps.Clone(source)
+	for id, device := range target {
+		device.Capabilities.Features = slices.Clone(device.Capabilities.Features)
+		target[id] = device
+	}
+	return target
+}
+
+func cloneTemplates(source map[domain.ID]domain.Template) map[domain.ID]domain.Template {
+	target := maps.Clone(source)
+	for id, template := range target {
+		template.Versions = slices.Clone(template.Versions)
+		target[id] = template
+	}
+	return target
+}
+
+func cloneRollouts(source map[domain.ID]domain.Rollout) map[domain.ID]domain.Rollout {
+	target := maps.Clone(source)
+	for id, rollout := range target {
+		rollout.Targets = slices.Clone(rollout.Targets)
+		rollout.Waves = slices.Clone(rollout.Waves)
+		for index := range rollout.Waves {
+			rollout.Waves[index].DeviceIDs = slices.Clone(rollout.Waves[index].DeviceIDs)
+		}
+		target[id] = rollout
+	}
+	return target
+}
+
+func cloneWeatherEvents(source map[domain.ID]domain.WeatherEvent) map[domain.ID]domain.WeatherEvent {
+	target := maps.Clone(source)
+	for id, event := range target {
+		event.FieldIDs = slices.Clone(event.FieldIDs)
+		target[id] = event
+	}
+	return target
+}
+
+func cloneSchedules(source map[domain.ID]domain.IrrigationSchedule) map[domain.ID]domain.IrrigationSchedule {
+	target := maps.Clone(source)
+	for id, schedule := range target {
+		schedule.DaysOfWeek = slices.Clone(schedule.DaysOfWeek)
+		target[id] = schedule
+	}
+	return target
+}
+
+func cloneIdempotency(source map[string]domain.IdempotencyRecord) map[string]domain.IdempotencyRecord {
+	target := maps.Clone(source)
+	for key, record := range target {
+		record.Response = slices.Clone(record.Response)
+		target[key] = record
+	}
+	return target
+}
+
+func cloneObservations(source map[domain.ID]domain.SensorObservation) map[domain.ID]domain.SensorObservation {
+	target := maps.Clone(source)
+	for id, observation := range target {
+		observation.QualityReasons = slices.Clone(observation.QualityReasons)
+		target[id] = observation
+	}
+	return target
 }
