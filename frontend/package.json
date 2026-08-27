@@ -1,0 +1,9 @@
+{
+  "name": "dengta-field-frontend-check",
+  "version": "1.0.0",
+  "private": true,
+  "description": "灯塔·田野嵌入式运营前端的构建期完整性检查",
+  "scripts": {
+    "build": "node scripts/verify.mjs"
+  }
+}
