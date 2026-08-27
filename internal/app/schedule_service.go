@@ -68,7 +68,7 @@ func (a *App) RunDueSchedules(ctx context.Context, tolerance time.Duration) (int
 			if err != nil {
 				return err
 			}
-			controller := store.AvailableScheduleDevice(tx.State(), schedule.FarmID)
+			controller := store.AvailableScheduleDevice(tx.State(), schedule.FieldID)
 			reason := ""
 			if field.Status != domain.FieldActive {
 				reason = "地块当前不可灌溉"

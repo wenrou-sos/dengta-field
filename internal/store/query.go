@@ -53,9 +53,14 @@ func DevicesByField(state *State, fieldID domain.ID) []domain.Device {
 	return values
 }
 
-func AvailableScheduleDevice(state *State, farmID domain.ID) *domain.Device {
-	for _, device := range DevicesByFarm(state, farmID) {
-		if device.Status != domain.DeviceOnline {
+// AvailableScheduleDevice returns an online controller located on the
+// scheduled field, so that irrigation commands are dispatched only to a
+// controller that actually belongs to the planned field. Devices on other
+// fields and sensors (which cannot execute irrigation) are never candidates.
+// Returns nil when no online controller is available on the field.
+func AvailableScheduleDevice(state *State, fieldID domain.ID) *domain.Device {
+	for _, device := range DevicesByField(state, fieldID) {
+		if device.Kind != domain.DeviceController || device.Status != domain.DeviceOnline {
 			continue
 		}
 		candidate := device
