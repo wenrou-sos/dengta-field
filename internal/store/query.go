@@ -148,9 +148,10 @@ func ReusableDriftForDevice(state *State, deviceID domain.ID, now time.Time) *do
 		if value.DeviceID != deviceID || value.Status == domain.DriftResolved {
 			continue
 		}
-		if value.Status == domain.DriftAccepted && value.AcceptedUntil != nil && !now.Before(*value.AcceptedUntil) {
-			continue
-		}
+		// 限时接受的漂移在到期前后都代表同一持续漂移：接受未到期时由
+		// Observe 继续抑制（保持已接受），到期时由 Observe 恢复待处理并
+		// 清除期限。这里若跳过到期记录，会让 ScanDrifts 另起新身份并
+		// 把旧记录留在已接受状态，造成记录分裂。
 		copy := value
 		return &copy
 	}
