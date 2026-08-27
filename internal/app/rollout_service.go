@@ -73,7 +73,7 @@ func createWaveCommands(tx store.Tx, rollout *domain.Rollout, waveNumber int, no
 		if err != nil {
 			return err
 		}
-		key, err := domain.RolloutCommandKey(waveNumber, deviceID, rollout.TemplateVersionID)
+		key, err := domain.RolloutCommandKey(rollout.ID, waveNumber, deviceID, rollout.TemplateVersionID)
 		if err != nil {
 			return err
 		}

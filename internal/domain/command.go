@@ -61,14 +61,21 @@ func NewCommand(farmID, deviceID ID, kind CommandKind, key string, now time.Time
 	return Command{Metadata: NewMetadata("cmd", now), FarmID: farmID, DeviceID: deviceID, Kind: kind, Status: CommandPending, IdempotencyKey: key, MaxAttempts: 5, NextAttemptAt: now.UTC()}, nil
 }
 
-func RolloutCommandKey(waveNumber int, deviceID, versionID ID) (string, error) {
+// RolloutCommandKey scopes device commands per rollout so that a later rollout
+// republishing the same approved version to the same controllers produces fresh
+// commands of its own, while repeated starts/retries/advances within the same
+// rollout still collapse onto the same key and never duplicate a command.
+func RolloutCommandKey(rolloutID ID, waveNumber int, deviceID, versionID ID) (string, error) {
+	if rolloutID.Empty() {
+		return "", NewError(CodeInvalid, "发布标识不能为空")
+	}
 	if waveNumber < 1 {
 		return "", NewError(CodeInvalid, "发布批次编号无效")
 	}
 	if deviceID.Empty() || versionID.Empty() {
 		return "", NewError(CodeInvalid, "发布命令目标不能为空")
 	}
-	return "rollout:wave:" + strconv.Itoa(waveNumber) + ":device:" + deviceID.String() + ":version:" + versionID.String(), nil
+	return "rollout:" + rolloutID.String() + ":wave:" + strconv.Itoa(waveNumber) + ":device:" + deviceID.String() + ":version:" + versionID.String(), nil
 }
 
 func (c *Command) Lease(owner string, duration time.Duration, now time.Time) error {
