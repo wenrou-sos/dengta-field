@@ -95,3 +95,28 @@ func WeatherBlocks(parameters IrrigationParameters, event WeatherEvent, now time
 		return false
 	}
 }
+
+// WeatherBlocksAnyTarget 判断单个天气事件是否覆盖并阻断给定发布目标的任一地块。
+// 仅当事件覆盖了目标地块且模板参数启用了对应天气规则时视为阻断。
+func WeatherBlocksAnyTarget(parameters IrrigationParameters, event WeatherEvent, targets []RolloutTarget, now time.Time) bool {
+	if !WeatherBlocks(parameters, event, now) {
+		return false
+	}
+	for _, target := range targets {
+		if event.Covers(target.FieldID) {
+			return true
+		}
+	}
+	return false
+}
+
+// AnyWeatherBlocksTargets 判断给定天气事件集合中是否存在任一事件覆盖并阻断发布目标的任一地块。
+// 用于天气解除后判断是否仍有其他生效事件阻断发布恢复。
+func AnyWeatherBlocksTargets(parameters IrrigationParameters, events []WeatherEvent, targets []RolloutTarget, now time.Time) bool {
+	for _, event := range events {
+		if WeatherBlocksAnyTarget(parameters, event, targets, now) {
+			return true
+		}
+	}
+	return false
+}

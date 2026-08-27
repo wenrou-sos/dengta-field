@@ -50,14 +50,7 @@ func (a *App) RecordWeather(ctx context.Context, event domain.WeatherEvent, acto
 			if err != nil {
 				continue
 			}
-			blocked := false
-			for _, target := range rollout.Targets {
-				if event.Covers(target.FieldID) && domain.WeatherBlocks(version.Parameters, event, now) {
-					blocked = true
-					break
-				}
-			}
-			if blocked {
+			if domain.WeatherBlocksAnyTarget(version.Parameters, event, rollout.Targets, now) {
 				if err := rollout.Pause("天气保护："+string(event.Kind), true, now); err == nil {
 					tx.State().Rollouts[id] = rollout
 					paused++
@@ -100,6 +93,13 @@ func (a *App) ResolveWeather(ctx context.Context, id domain.ID, actor string) (d
 			if !affected {
 				continue
 			}
+			version, err := tx.TemplateVersion(rollout.TemplateVersionID)
+			if err != nil {
+				continue
+			}
+			if domain.AnyWeatherBlocksTargets(version.Parameters, farmWeatherEvents(tx.State(), rollout.FarmID), rollout.Targets, now) {
+				continue
+			}
 			if err := rollout.Resume(now); err != nil {
 				return err
 			}
@@ -133,4 +133,17 @@ func (a *App) HasWeatherBlock(ctx context.Context, farmID, fieldID, versionID do
 		return nil
 	})
 	return blocked, err
+}
+
+// farmWeatherEvents 返回指定农场下当前记录的全部天气事件。
+// 是否真正阻断由调用方依据模板参数与事件有效性（WeatherBlocks/ActiveAt）判断，
+// 已解除或已过期的事件会被 WeatherBlocks 过滤掉，不参与恢复阻断判断。
+func farmWeatherEvents(state *store.State, farmID domain.ID) []domain.WeatherEvent {
+	var values []domain.WeatherEvent
+	for _, event := range state.WeatherEvents {
+		if event.FarmID == farmID {
+			values = append(values, event)
+		}
+	}
+	return values
 }
